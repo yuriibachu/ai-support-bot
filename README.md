@@ -1,0 +1,50 @@
+# AI Customer Support Bot for Telegram
+
+A Telegram assistant that answers customer questions **from your company's own documents** and hands
+off bookings, complaints and unknown questions to a human — instantly, in the customer's language.
+
+Built as a template for small businesses: clinics, salons, agencies, online shops.
+
+## What it does
+- **Answers from your knowledge base** — drop Markdown files (services, prices, FAQ, policies) into `knowledge/`.
+- **Doesn't make things up** — the model only sees retrieved sections and is told to escalate if the answer isn't there.
+- **Captures leads** — booking requests, complaints and "talk to a human" go straight to an admin chat with the customer's handle.
+- **Fails safe** — if the AI call fails or returns garbage, the customer still gets a polite reply and the team gets notified.
+- **Multilingual** — replies in whatever language the customer writes in.
+
+## Example
+> **Customer:** how much is teeth whitening?
+> **Bot:** Teeth whitening is $250. Want me to have someone book you in?
+>
+> **Customer:** yes, Saturday morning please
+> **Bot:** Great — a team member will confirm a Saturday slot with you shortly.
+> **Admin chat:** 🔔 New booking from @anna_k: *yes, Saturday morning please*
+
+## Architecture
+```
+Telegram ──► bot.py ──► assistant.py ──► kb.py (TF-IDF retrieval over knowledge/*.md)
+                             │
+                             └──► LLM (Claude via Anthropic API; any provider pluggable)
+                             └──► hand-off → admin Telegram chat
+```
+`assistant.py` has no Telegram code, so the same brain plugs into WhatsApp, a website widget or email.
+
+## Run it
+```bash
+cp .env.example .env        # add your bot token, API key and admin chat id
+pip install -r requirements.txt
+python bot.py
+# or
+docker build -t support-bot . && docker run --env-file .env support-bot
+```
+
+## Tests
+```bash
+pip install pytest && pytest -q
+```
+Tests cover retrieval quality, hand-off logic and the fail-safe path, using a fake LLM (no API key needed).
+
+## Customising for a client
+1. Replace `knowledge/*.md` with the client's docs (one `## ` section per topic works best).
+2. Set `COMPANY_NAME` and `ADMIN_CHAT_ID`.
+3. Optional: log leads to Google Sheets / a CRM, add appointment slots, switch retrieval to a vector DB for large doc sets.
