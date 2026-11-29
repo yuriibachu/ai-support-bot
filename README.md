@@ -1,5 +1,7 @@
 # AI Customer Support Bot for Telegram
 
+![cover](docs/cover.png)
+
 A Telegram assistant that answers customer questions **from your company's own documents** and hands
 off bookings, complaints and unknown questions to a human — instantly, in the customer's language.
 
