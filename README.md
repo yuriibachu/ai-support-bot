@@ -22,14 +22,22 @@ Built as a template for small businesses: clinics, salons, agencies, online shop
 - **Fails safe** — if the AI call fails or returns garbage, the customer still gets a polite reply and the team gets notified.
 - **Multilingual** — replies in whatever language the customer writes in; small knowledge bases are passed to the model whole, so questions in other languages still find the answer.
 
-## Real conversation
-Screenshot from the running demo bot (only the setup commands are cropped out) (Groq free tier, `openai/gpt-oss-120b`):
+## Real conversations
+Screenshots from the running demo bot (Groq free tier, `openai/gpt-oss-120b`). Only setup commands
+are cropped out and the tester's Telegram handle is blurred.
 
-![Real conversation with the demo bot](docs/demo.png)
+**Booking:** the bot asks for name and time, rejects a time outside opening hours, then hands off.
 
-- A Ukrainian question answered correctly from English docs.
-- A booking request recognised and handed off to the team.
-- An out-of-scope question (tattoos): no made-up answer, handed to a human.
+![Booking conversation](docs/booking.png)
+
+**What the team receives** in its Telegram group:
+
+![Lead in the team chat](docs/lead.png)
+
+**Questions:** a Ukrainian question answered from English docs, and an out-of-scope question
+(tattoos) handed to a human instead of a made-up answer.
+
+![Q&A conversation](docs/demo.png)
 
 Live demo: [@yb_ai_demo_bot](https://t.me/yb_ai_demo_bot) — available on request (runs on the author's machine, not 24/7).
 
