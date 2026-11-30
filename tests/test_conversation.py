@@ -80,3 +80,29 @@ def test_format_conversation_and_handoff():
     msg = format_handoff(reply, "@anna_k", "Anna, 10am")
     assert msg.splitlines() == ["🔔 New booking — @anna_k", "Name: Anna", "Preferred time: Sat 10:00",
                                 "Last message: Anna, 10am"]
+
+
+def test_booking_time_can_be_checked_against_opening_hours():
+    seen = {}
+
+    def llm(system, user):
+        seen["system"] = system
+        return json.dumps({"answer": "We close at 15:00 on Saturdays. Another time?", "handoff": False,
+                           "intent": "booking", "lead": {"name": "Shannon", "preferred_time": ""}})
+
+    r = SupportAssistant(KB, llm, "B").reply("10pm", [("customer", "Book whitening on Saturday, I'm Shannon")])
+    assert "Saturday 10:00–15:00" in seen["system"]  # hours are in the prompt even for a bare "10pm"
+    assert "opening hours" in seen["system"].lower()
+    assert not r.handoff
+
+
+def test_large_kb_uses_search(monkeypatch):
+    seen = {}
+
+    def llm(system, user):
+        seen["system"] = system
+        return json.dumps({"answer": "ok", "handoff": False, "intent": "question"})
+
+    monkeypatch.setattr(KB, "is_small", lambda: False)
+    SupportAssistant(KB, llm, "B").reply("where can I park my car")
+    assert "parking" in seen["system"].lower() and "Cancellation policy" not in seen["system"]

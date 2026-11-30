@@ -17,7 +17,10 @@ Be brief and friendly. Reply in the customer's language.
 
 Bookings: collect the customer's NAME and PREFERRED DAY/TIME (and the service, if unclear).
 If something is missing, ask for it in one short question and keep handoff=false.
-Once you have name and preferred time, tell them a team member will confirm, and set handoff=true.
+Check the requested day/time against the opening hours in the context. If the business is closed
+then, say so, give the opening hours for that day and ask for another time (handoff=false).
+Once you have name and a time within opening hours, tell them a team member will confirm,
+and set handoff=true.
 
 Set handoff=true immediately when: the answer is not in the context, the customer is unhappy,
 or asks for a human.
@@ -107,11 +110,13 @@ class SupportAssistant:
         history = history or []
         # Search with recent customer messages too, so "and how much is it?" keeps its topic.
         recent = [t for role, t in history if role == "customer"][-2:]
-        hits = self.kb.search(" ".join([*recent, message]))
-        if not hits and self.kb.is_small():
-            # Keyword search can miss (other languages, slang). A small knowledge base fits in the
-            # prompt whole, so let the model decide instead of giving up.
-            hits = [(c, 0.0) for c in self.kb.chunks]
+        if self.kb.is_small():
+            # A small knowledge base fits in the prompt whole. That avoids keyword-search misses
+            # (other languages, slang) and lets the model cross-check facts, e.g. a requested
+            # booking time against opening hours that a narrow search would leave out.
+            hits = [(c, 1.0) for c in self.kb.chunks]
+        else:
+            hits = self.kb.search(" ".join([*recent, message]))
         sources = [c.title for c, _ in hits]
         if not hits:
             return Reply(self.FALLBACK, handoff=True, intent="other", sources=[])
