@@ -27,6 +27,11 @@ async def start(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
     await update.message.reply_text(f"Hi! I'm the {COMPANY} assistant. Ask me about services, prices or booking.")
 
 
+async def myid(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
+    """Helper for setup: put this number into ADMIN_CHAT_ID to receive hand-offs."""
+    await update.message.reply_text(f"Your chat ID: {update.effective_chat.id}")
+
+
 async def handle(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     text = update.message.text
     user = update.effective_user
@@ -45,6 +50,7 @@ async def handle(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 def main() -> None:
     app = Application.builder().token(os.environ["TELEGRAM_BOT_TOKEN"]).build()
     app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("myid", myid))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle))
     log.info("Bot started for %s", COMPANY)
     app.run_polling()

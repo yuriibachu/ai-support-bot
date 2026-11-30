@@ -40,6 +40,8 @@ python bot.py
 docker build -t support-bot . && docker run --env-file .env support-bot
 ```
 
+Tip: send `/myid` to your bot to get the chat ID for `ADMIN_CHAT_ID`.
+
 ## Tests
 ```bash
 pip install pytest && pytest -q
