@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
-from assistant import SupportAssistant, anthropic_llm
+from assistant import SupportAssistant, llm_from_env
 from kb import KnowledgeBase
 
 load_dotenv()
@@ -19,7 +19,7 @@ COMPANY = os.getenv("COMPANY_NAME", "BrightSmile Dental")
 ADMIN_CHAT_ID = os.getenv("ADMIN_CHAT_ID")  # where hand-offs are sent
 
 assistant = SupportAssistant(
-    KnowledgeBase.from_folder(os.getenv("KNOWLEDGE_DIR", "knowledge")), anthropic_llm(), COMPANY
+    KnowledgeBase.from_folder(os.getenv("KNOWLEDGE_DIR", "knowledge")), llm_from_env(), COMPANY
 )
 
 

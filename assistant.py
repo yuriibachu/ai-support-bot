@@ -38,7 +38,7 @@ def anthropic_llm(model: str | None = None) -> LLM:
     import anthropic
 
     client = anthropic.Anthropic()
-    model = model or os.getenv("LLM_MODEL", "claude-haiku-4-5")
+    model = model or (os.getenv("LLM_MODEL") or "claude-haiku-4-5")
 
     def call(system: str, user: str) -> str:
         msg = client.messages.create(
@@ -48,6 +48,36 @@ def anthropic_llm(model: str | None = None) -> LLM:
         return msg.content[0].text
 
     return call
+
+
+def groq_llm(model: str | None = None, client=None) -> LLM:
+    """Groq's OpenAI-compatible API. Free tier, no card: good for demos (console.groq.com)."""
+    import httpx
+
+    client = client or httpx.Client(timeout=30)
+    model = model or (os.getenv("LLM_MODEL") or "openai/gpt-oss-120b")
+    key = os.environ["GROQ_API_KEY"]
+
+    def call(system: str, user: str) -> str:
+        r = client.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": f"Bearer {key}"},
+            json={"model": model, "max_tokens": 500, "temperature": 0.2,
+                  "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]},
+        )
+        r.raise_for_status()
+        return r.json()["choices"][0]["message"]["content"]
+
+    return call
+
+
+def llm_from_env() -> LLM:
+    provider = os.getenv("LLM_PROVIDER", "groq").lower()
+    if provider == "anthropic":
+        return anthropic_llm()
+    if provider == "groq":
+        return groq_llm()
+    raise ValueError(f"unknown LLM_PROVIDER {provider!r} (use 'groq' or 'anthropic')")
 
 
 def parse_llm_json(raw: str) -> dict:
@@ -65,6 +95,10 @@ class SupportAssistant:
 
     def reply(self, message: str) -> Reply:
         hits = self.kb.search(message)
+        if not hits and self.kb.is_small():
+            # Keyword search can miss (other languages, slang). A small knowledge base fits in the
+            # prompt whole, so let the model decide instead of giving up.
+            hits = [(c, 0.0) for c in self.kb.chunks]
         sources = [c.title for c, _ in hits]
         if not hits:
             return Reply(self.FALLBACK, handoff=True, intent="other", sources=[])

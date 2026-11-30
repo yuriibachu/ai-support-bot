@@ -59,9 +59,50 @@ def test_broken_llm_output_falls_back_to_handoff():
     assert r.handoff and r.answer == SupportAssistant.FALLBACK
 
 
-def test_no_context_skips_llm():
+def test_no_context_in_large_kb_skips_llm(monkeypatch):
     def llm(s, u):
         raise AssertionError("LLM should not be called")
 
+    monkeypatch.setattr(KB, "is_small", lambda: False)
     r = SupportAssistant(KB, llm, "B").reply("qwzx flurble")
-    assert r.handoff
+    assert r.handoff and r.sources == []
+
+
+def test_non_english_question_uses_whole_small_kb():
+    seen = {}
+
+    def llm(system, user):
+        seen["system"] = system
+        return json.dumps({"answer": "Відбілювання коштує $250.", "handoff": False, "intent": "question"})
+
+    r = SupportAssistant(KB, llm, "B").reply("скільки коштує відбілювання?")
+    assert not r.handoff and "$250" in seen["system"]
+
+
+def test_groq_llm_request_and_parsing(monkeypatch):
+    import httpx
+    from assistant import groq_llm
+
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_MODEL", "")
+    captured = {}
+
+    def handler(request):
+        captured["auth"] = request.headers["authorization"]
+        captured["body"] = json.loads(request.content)
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"answer": "hi"}'}}]})
+
+    call = groq_llm(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert call("sys", "hello") == '{"answer": "hi"}'
+    assert captured["auth"] == "Bearer test-key"
+    assert captured["body"]["model"] == "openai/gpt-oss-120b"
+    assert captured["body"]["messages"][0] == {"role": "system", "content": "sys"}
+
+
+def test_unknown_provider_rejected(monkeypatch):
+    import pytest
+    from assistant import llm_from_env
+
+    monkeypatch.setenv("LLM_PROVIDER", "nope")
+    with pytest.raises(ValueError):
+        llm_from_env()

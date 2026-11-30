@@ -12,7 +12,7 @@ Built as a template for small businesses: clinics, salons, agencies, online shop
 - **Doesn't make things up** — the model only sees retrieved sections and is told to escalate if the answer isn't there.
 - **Captures leads** — booking requests, complaints and "talk to a human" go straight to an admin chat with the customer's handle.
 - **Fails safe** — if the AI call fails or returns garbage, the customer still gets a polite reply and the team gets notified.
-- **Multilingual** — replies in whatever language the customer writes in.
+- **Multilingual** — replies in whatever language the customer writes in; small knowledge bases are passed to the model whole, so questions in other languages still find the answer.
 
 ## Example
 > **Customer:** how much is teeth whitening?
@@ -26,14 +26,14 @@ Built as a template for small businesses: clinics, salons, agencies, online shop
 ```
 Telegram ──► bot.py ──► assistant.py ──► kb.py (TF-IDF retrieval over knowledge/*.md)
                              │
-                             └──► LLM (Claude via Anthropic API; any provider pluggable)
+                             └──► LLM (Groq free tier or Claude; set LLM_PROVIDER)
                              └──► hand-off → admin Telegram chat
 ```
 `assistant.py` has no Telegram code, so the same brain plugs into WhatsApp, a website widget or email.
 
 ## Run it
 ```bash
-cp .env.example .env        # add your bot token, API key and admin chat id
+cp .env.example .env        # bot token, admin chat id, and a Groq (free) or Anthropic key
 pip install -r requirements.txt
 python bot.py
 # or

@@ -69,6 +69,9 @@ class KnowledgeBase:
             chunks.extend(split_markdown(path.name, path.read_text(encoding="utf-8")))
         return cls(chunks)
 
+    def is_small(self, max_chars: int = 8000) -> bool:
+        return sum(len(c.text) for c in self.chunks) <= max_chars
+
     def search(self, query: str, k: int = 3, min_score: float = 0.05) -> list[tuple[Chunk, float]]:
         scores = cosine_similarity(self._vectorizer.transform([expand_query(query)]), self._matrix)[0]
         ranked = sorted(zip(self.chunks, scores), key=lambda x: x[1], reverse=True)
