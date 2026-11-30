@@ -6,18 +6,27 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable
 
 from kb import KnowledgeBase
 
 SYSTEM_PROMPT = """You are the customer support assistant for {company}.
-Answer ONLY from the context below. If the context does not contain the answer, say you will
-connect the customer with a team member. Be brief and friendly. Reply in the customer's language.
+Answer ONLY from the context below. Never invent prices, services or policies.
+Be brief and friendly. Reply in the customer's language.
 
-Return JSON: {{"answer": "<reply to customer>", "handoff": true|false, "intent": "question|booking|complaint|other"}}
-Set handoff=true when: the answer is not in the context, the customer wants to book or buy,
-the customer is unhappy, or asks for a human.
+Bookings: collect the customer's NAME and PREFERRED DAY/TIME (and the service, if unclear).
+If something is missing, ask for it in one short question and keep handoff=false.
+Once you have name and preferred time, tell them a team member will confirm, and set handoff=true.
+
+Set handoff=true immediately when: the answer is not in the context, the customer is unhappy,
+or asks for a human.
+
+Return ONLY JSON:
+{{"answer": "<reply to customer>", "handoff": true|false,
+  "intent": "question|booking|complaint|other",
+  "lead": {{"name": "", "service": "", "preferred_time": "", "notes": ""}}}}
+Fill "lead" with whatever the customer has told you so far in this conversation.
 
 Context:
 {context}"""
@@ -32,6 +41,7 @@ class Reply:
     handoff: bool
     intent: str
     sources: list[str]
+    lead: dict[str, str] = field(default_factory=dict)
 
 
 def anthropic_llm(model: str | None = None) -> LLM:
@@ -93,8 +103,11 @@ class SupportAssistant:
     def __init__(self, kb: KnowledgeBase, llm: LLM, company: str):
         self.kb, self.llm, self.company = kb, llm, company
 
-    def reply(self, message: str) -> Reply:
-        hits = self.kb.search(message)
+    def reply(self, message: str, history: list[tuple[str, str]] | None = None) -> Reply:
+        history = history or []
+        # Search with recent customer messages too, so "and how much is it?" keeps its topic.
+        recent = [t for role, t in history if role == "customer"][-2:]
+        hits = self.kb.search(" ".join([*recent, message]))
         if not hits and self.kb.is_small():
             # Keyword search can miss (other languages, slang). A small knowledge base fits in the
             # prompt whole, so let the model decide instead of giving up.
@@ -105,13 +118,31 @@ class SupportAssistant:
         context = "\n\n".join(f"[{c.title}]\n{c.text}" for c, _ in hits)
         system = SYSTEM_PROMPT.format(company=self.company, context=context)
         try:
-            data = parse_llm_json(self.llm(system, message))
+            data = parse_llm_json(self.llm(system, format_conversation(history, message)))
+            lead = data.get("lead") if isinstance(data.get("lead"), dict) else {}
             return Reply(
                 answer=str(data.get("answer") or self.FALLBACK),
                 handoff=bool(data.get("handoff", False)),
                 intent=str(data.get("intent", "other")),
                 sources=sources,
+                lead={k: str(v).strip() for k, v in lead.items() if v and str(v).strip()},
             )
         except Exception:
             # Never leave a customer without a reply because the model returned something odd.
             return Reply(self.FALLBACK, handoff=True, intent="other", sources=sources)
+
+
+def format_conversation(history: list[tuple[str, str]], message: str) -> str:
+    if not history:
+        return message
+    lines = [f"{'Customer' if role == 'customer' else 'Assistant'}: {text}" for role, text in history]
+    return "Conversation so far:\n" + "\n".join(lines) + f"\n\nCustomer's new message: {message}"
+
+
+def format_handoff(reply: Reply, who: str, message: str) -> str:
+    """Admin notification: a ready-to-act lead, not just the last message."""
+    labels = {"name": "Name", "service": "Service", "preferred_time": "Preferred time", "notes": "Notes"}
+    lines = [f"🔔 New {reply.intent} — {who}"]
+    lines += [f"{label}: {reply.lead[k]}" for k, label in labels.items() if reply.lead.get(k)]
+    lines.append(f"Last message: {message}")
+    return "\n".join(lines)

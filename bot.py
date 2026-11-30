@@ -8,7 +8,8 @@ from dotenv import load_dotenv
 from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
-from assistant import SupportAssistant, llm_from_env
+from assistant import SupportAssistant, format_handoff, llm_from_env
+from conversation import ConversationStore
 from kb import KnowledgeBase
 
 load_dotenv()
@@ -21,9 +22,11 @@ ADMIN_CHAT_ID = os.getenv("ADMIN_CHAT_ID")  # where hand-offs are sent
 assistant = SupportAssistant(
     KnowledgeBase.from_folder(os.getenv("KNOWLEDGE_DIR", "knowledge")), llm_from_env(), COMPANY
 )
+memory = ConversationStore()
 
 
 async def start(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
+    memory.clear(update.effective_chat.id)
     await update.message.reply_text(f"Hi! I'm the {COMPANY} assistant. Ask me about services, prices or booking.")
 
 
@@ -35,16 +38,19 @@ async def myid(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
 async def handle(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     text = update.message.text
     user = update.effective_user
-    reply = assistant.reply(text)
+    chat_id = update.effective_chat.id
+    reply = assistant.reply(text, memory.history(chat_id))
     await update.message.reply_text(reply.answer)
-    log.info("user=%s intent=%s handoff=%s sources=%s", user.id, reply.intent, reply.handoff, reply.sources)
+    memory.add(chat_id, "customer", text)
+    memory.add(chat_id, "assistant", reply.answer)
+    log.info("user=%s intent=%s handoff=%s lead=%s", user.id, reply.intent, reply.handoff, sorted(reply.lead))
 
-    if reply.handoff and ADMIN_CHAT_ID:
-        handle_name = f"@{user.username}" if user.username else user.full_name
-        await context.bot.send_message(
-            chat_id=ADMIN_CHAT_ID,
-            text=f"🔔 New {reply.intent} from {handle_name} (id {user.id}):\n\n{text}",
-        )
+    if reply.handoff:
+        if ADMIN_CHAT_ID:
+            who = f"@{user.username}" if user.username else f"{user.full_name} (id {user.id})"
+            await context.bot.send_message(chat_id=ADMIN_CHAT_ID, text=format_handoff(reply, who, text))
+        if reply.intent == "booking":
+            memory.clear(chat_id)  # lead delivered; next message starts a fresh conversation
 
 
 def main() -> None:
