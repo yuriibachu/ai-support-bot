@@ -14,13 +14,16 @@ Built as a template for small businesses: clinics, salons, agencies, online shop
 - **Fails safe** — if the AI call fails or returns garbage, the customer still gets a polite reply and the team gets notified.
 - **Multilingual** — replies in whatever language the customer writes in; small knowledge bases are passed to the model whole, so questions in other languages still find the answer.
 
-## Example
-> **Customer:** how much is teeth whitening?
-> **Bot:** Teeth whitening is $250. Want me to have someone book you in?
->
-> **Customer:** yes, Saturday morning please
-> **Bot:** Great — a team member will confirm a Saturday slot with you shortly.
-> **Admin chat:** 🔔 New booking from @anna_k: *yes, Saturday morning please*
+## Real conversation
+Screenshot from the running demo bot (only the setup commands are cropped out) (Groq free tier, `openai/gpt-oss-120b`):
+
+![Real conversation with the demo bot](docs/demo.png)
+
+- A Ukrainian question answered correctly from English docs.
+- A booking request recognised and handed off to the team.
+- An out-of-scope question (tattoos): no made-up answer, handed to a human.
+
+Live demo: [@yb_ai_demo_bot](https://t.me/yb_ai_demo_bot) — available on request (runs on the author's machine, not 24/7).
 
 ## Architecture
 ```
